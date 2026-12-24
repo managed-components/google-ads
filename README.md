@@ -52,6 +52,10 @@ Its value will determine how Google Ads will process it.
 
 `domains` - Expects a comma separated list of domains to set up cross-domain measurement. [Learn more](https://developers.google.com/tag-platform/devguides/cross-domain)
 
+### Custom fields
+
+Any other field, such as `ecomm_prodid`, `ecomm_pagetype`, `ecomm_totalvalue` or `google_business_vertical` for dynamic remarketing, is sent in the `data` query parameter as `key=value;key=value`, the same way gtag.js sends event parameters. Fields named like a query parameter gtag.js sends outside `data` (for example `label`, `value`, `currency_code`, `oid`, `gclid` or consent parameters such as `gcd`) stay separate query parameters, as do `currency`, `transaction_id` and `items`. If an action already has a non-empty `data` field, its value is kept and the other custom fields are added after it.
+
 ## 📝 License
 
 Licensed under the [Apache License](./LICENSE).

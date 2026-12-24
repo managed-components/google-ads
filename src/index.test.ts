@@ -170,6 +170,40 @@ describe('Google Ads MC', () => {
       })
     })
 
+    it('keeps click identifiers and consent fields as query parameters', () => {
+      expect(
+        buildRequestParams({
+          gclid: 'abc',
+          gbraid: 'def',
+          gpp: 'DBABMA',
+          tcfd: '10000',
+          npa: '1',
+          ecomm_pagetype: 'home',
+        })
+      ).toEqual({
+        gclid: 'abc',
+        gbraid: 'def',
+        gpp: 'DBABMA',
+        tcfd: '10000',
+        npa: '1',
+        data: 'ecomm_pagetype=home',
+      })
+    })
+
+    it('keeps a non-string data field the user set', () => {
+      expect(buildRequestParams({ data: 42, ecomm_pagetype: 'home' })).toEqual({
+        data: '42;ecomm_pagetype=home',
+      })
+    })
+
+    it('drops a data field that is an object, an array or empty', () => {
+      for (const data of [{}, [], ['a;b', 'c'], '']) {
+        expect(buildRequestParams({ data, ecomm_pagetype: 'home' })).toEqual({
+          data: 'ecomm_pagetype=home',
+        })
+      }
+    })
+
     it('drops object, null and undefined values from data', () => {
       expect(
         buildRequestParams({

@@ -7,25 +7,34 @@ export const getRandomInt = (min: number, max: number): number =>
 // sends every other event parameter (ecomm_prodid, google_business_vertical,
 // ...) inside the `data` query parameter, and Google Ads does not read them
 // anywhere else, so dynamic remarketing needs them there.
+//
+// The first group is every query parameter name gtag.js (AW tag, fetched
+// 2026-12-24) sends outside `data`: its event parameter map and the
+// parameters its request builder sets directly. A field already named like
+// one of them keeps reaching Google Ads where Google reads it.
+// prettier-ignore
 const TOP_LEVEL_PARAMS = new Set([
-  'label',
-  'value',
-  'currency_code',
-  'oid',
-  'gcd',
-  'gcs',
-  'dma',
-  'dma_cps',
-  'npa',
-  'rdp',
-  'gdpr',
-  'gdpr_consent',
-  'us_privacy',
+  // gtag.js event parameter map
+  '_dbg', '_ng', '_ono', '_tu', 'ae', 'auid', 'bttype', 'capi', 'clk_el',
+  'cloct', 'currency_code', 'delopc', 'did', 'dscnt', 'ec_lat', 'ec_m',
+  'ec_meta', 'ec_mode', 'ec_s', 'ec_sel', 'ecsid', 'edid', 'ept', 'evjid',
+  'evnid', 'excid', 'fcntr', 'flng', 'frm', 'ga_uid', 'gac', 'gacgb', 'gacid',
+  'gacmcov', 'gclaw', 'gclgb', 'gclgs', 'gcllp', 'gclst', 'gcu', 'gdid',
+  'gdpr', 'gdpr_consent', 'gpp', 'gpp_sid', 'gsaexp', 'gtb', 'gtm_ee',
+  'gtm_up', 'hn', 'label', 'lps', 'mcov', 'mid', 'mt', 'npa', 'octid',
+  'oedeld', 'oid', 'oidsrc', 'pscdl', 'rdp', 'sg_uc', 'tiba', 'uaa', 'uab',
+  'uafvl', 'uam', 'uamb', 'uap', 'uapv', 'uaw', 'uip', 'uptgs', 'us_privacy',
+  'userId', 'value', 'vdltv',
+  // set directly by the gtag.js request builder
+  'aecs', 'async', 'bg', 'category', 'cv', 'delc', 'dma', 'dma_cps', 'ec_f',
+  'en', 'fmt', 'fst', 'gad_source', 'gcd', 'gclaw_src', 'gclgb_src', 'gcs',
+  'gl', 'gtm', 'guid', 'hl', 'iedeld', 'item', 'limited_ads', 'random', 'ref',
+  'shf', 'tag_exp', 'tcfd', 'tid', 'top', 'url', 'vdnc',
+  // ad click identifiers
+  'gclid', 'gclsrc', 'dclid', 'gbraid', 'wbraid',
   // Sent as query parameters before `data` was built; kept there so existing
   // conversion actions send the same request as before.
-  'currency',
-  'transaction_id',
-  'items',
+  'currency', 'transaction_id', 'items',
 ])
 
 // gtag.js escapes these characters with a backslash inside `data`.
@@ -58,9 +67,17 @@ export const buildRequestParams = (
   const params: Record<string, string> = {}
   const dataParts: string[] = []
 
+  // Already in `key=value;key=value` form, so it is not escaped again.
+  // Objects and arrays have no such form and are dropped like in formatDataScalar.
   const manualData = payload.data
-  if (typeof manualData === 'string' && manualData !== '') {
-    dataParts.push(manualData)
+  if (
+    manualData !== undefined &&
+    manualData !== null &&
+    typeof manualData !== 'object' &&
+    typeof manualData !== 'function' &&
+    String(manualData) !== ''
+  ) {
+    dataParts.push(String(manualData))
   }
 
   for (const [key, value] of Object.entries(payload)) {

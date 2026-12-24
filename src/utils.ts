@@ -3,6 +3,82 @@ import { Client, ComponentSettings } from '@managed-components/types'
 export const getRandomInt = (min: number, max: number): number =>
   Math.floor(Math.random() * (max - min)) + min
 
+// Payload fields that Google Ads reads as their own query parameters. gtag.js
+// sends every other event parameter (ecomm_prodid, google_business_vertical,
+// ...) inside the `data` query parameter, and Google Ads does not read them
+// anywhere else, so dynamic remarketing needs them there.
+const TOP_LEVEL_PARAMS = new Set([
+  'label',
+  'value',
+  'currency_code',
+  'oid',
+  'gcd',
+  'gcs',
+  'dma',
+  'dma_cps',
+  'npa',
+  'rdp',
+  'gdpr',
+  'gdpr_consent',
+  'us_privacy',
+  // Sent as query parameters before `data` was built; kept there so existing
+  // conversion actions send the same request as before.
+  'currency',
+  'transaction_id',
+  'items',
+])
+
+// gtag.js escapes these characters with a backslash inside `data`.
+const escapeDataPart = (part: string) => part.replace(/[,;=]/g, '\\$&')
+
+const formatDataScalar = (value: unknown): string | undefined => {
+  if (value === null || value === undefined) return undefined
+  if (typeof value === 'object' || typeof value === 'function') return undefined
+  return escapeDataPart(String(value))
+}
+
+const formatDataValue = (value: unknown): string | undefined => {
+  if (!Array.isArray(value)) return formatDataScalar(value)
+  const parts = value
+    .map(formatDataScalar)
+    .filter((part): part is string => part !== undefined)
+  return parts.length ? parts.join(',') : undefined
+}
+
+// Splits an action payload the way gtag.js does: known fields stay query
+// parameters, everything else goes into `data` as `key=value;key=value`.
+// A `data` field the user already set is kept as is, before the generated
+// pairs, so actions configured with a manual `data` field keep working.
+// `queryKeys` are the parameters the component builds itself (url, ref, ...);
+// a payload field with one of those names still overrides it, as before.
+export const buildRequestParams = (
+  payload: Record<string, unknown>,
+  queryKeys: string[] = []
+): Record<string, string> => {
+  const params: Record<string, string> = {}
+  const dataParts: string[] = []
+
+  const manualData = payload.data
+  if (typeof manualData === 'string' && manualData !== '') {
+    dataParts.push(manualData)
+  }
+
+  for (const [key, value] of Object.entries(payload)) {
+    if (key === 'data') continue
+    if (TOP_LEVEL_PARAMS.has(key) || queryKeys.includes(key)) {
+      params[key] = String(value)
+      continue
+    }
+    const formatted = formatDataValue(value)
+    if (formatted !== undefined) {
+      dataParts.push(`${escapeDataPart(key)}=${formatted}`)
+    }
+  }
+
+  if (dataParts.length) params.data = dataParts.join(';')
+  return params
+}
+
 export function setGclAwCookie(client: Client) {
   // search for _gl param used for cross-domain tracking, and extract the _gcl_aw cookie value from it
   try {

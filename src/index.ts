@@ -1,5 +1,10 @@
 import { ComponentSettings, Manager, MCEvent } from '@managed-components/types'
-import { conversionLinkerHandler, getRandomInt, setGclAwCookie } from './utils'
+import {
+  buildRequestParams,
+  conversionLinkerHandler,
+  getRandomInt,
+  setGclAwCookie,
+} from './utils'
 
 interface GAdsQuery {
   guid: string
@@ -87,7 +92,15 @@ export const eventHandler = async (
     query.gac = settings.gaAccount + ':' + query.gclaw
   }
 
-  const params = new URLSearchParams({ ...query, ...payload }).toString()
+  // URLSearchParams turned every query value into a string before the payload
+  // was split; String() keeps those values byte for byte the same.
+  const queryParams = Object.fromEntries(
+    Object.entries(query).map(([key, value]) => [key, String(value)])
+  )
+  const params = new URLSearchParams({
+    ...queryParams,
+    ...buildRequestParams(payload, Object.keys(query)),
+  }).toString()
 
   let baseURL = ''
   if (eventType === 'remarketing') {
